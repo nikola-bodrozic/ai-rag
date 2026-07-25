@@ -26,7 +26,7 @@ docker compose up
 
 create environment `python -m venv .venv`
 
-activate it ` .venv\Scripts\activate `
+activate it `.venv\Scripts\activate`
 
 install deps. `pip install -r requirements.txt`
 
