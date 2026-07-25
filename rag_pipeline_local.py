@@ -1,24 +1,37 @@
-﻿import config_utils as cu
-from langchain_ollama import OllamaLLM, OllamaEmbeddings
+﻿import os
+import config_utils as cu
+import ollama
+from langchain_ollama import ChatOllama, OllamaEmbeddings
 from langchain_qdrant import QdrantVectorStore
 from qdrant_client import QdrantClient
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
-from langchain_core.runnables import RunnablePassthrough
-from langchain_core.output_parsers import StrOutputParser
 from langchain_classic.chains import create_history_aware_retriever, create_retrieval_chain
 from langchain_classic.chains.combine_documents import create_stuff_documents_chain
-from langchain_community.chat_message_histories import ChatMessageHistory
+from langchain_community.chat_message_histories import SQLChatMessageHistory
 from langchain_core.chat_history import BaseChatMessageHistory
 from langchain_core.runnables.history import RunnableWithMessageHistory
 
-# In-memory session store for chat histories
-# (Tip: Replace with SQLChatMessageHistory if you want MySQL persistence)
-store = {}
+# SQLite database connection string for persistent chat history
+DB_PATH = "sqlite:///chat_history.db"
 
 def get_session_history(session_id: str) -> BaseChatMessageHistory:
-    if session_id not in store:
-        store[session_id] = ChatMessageHistory()
-    return store[session_id]
+    """Returns SQLite-backed chat message history for the given session ID."""
+    return SQLChatMessageHistory(
+        session_id=session_id, 
+        connection=DB_PATH
+    )
+
+def find_image_in_documents(query: str) -> str:
+    """Checks if the user is asking about an image file inside the documents folder."""
+    if not os.path.exists(cu.DOCS_FOLDER):
+        return None
+    
+    valid_extensions = (".png", ".jpg", ".jpeg")
+    for file in os.listdir(cu.DOCS_FOLDER):
+        if file.lower().endswith(valid_extensions):
+            if file.lower() in query.lower() or "image" in query.lower() or "picture" in query.lower() or "photo" in query.lower():
+                return os.path.join(cu.DOCS_FOLDER, file)
+    return None
 
 def main():
     try:
@@ -41,9 +54,10 @@ def main():
         )
         retriever = vector_store.as_retriever(search_kwargs={"k": 5})
         
-        llm = OllamaLLM(model="gemma2:2b")
+        # Using llava for unified text RAG + vision support
+        llm = ChatOllama(model="llava")
         
-        # 1. Setup History-Aware Retriever (reformulates follow-up questions using chat history)
+        # 1. Setup History-Aware Retriever
         context_q_system_prompt = (
             "Given a chat history and the latest user question "
             "which might reference context in the chat history, "
@@ -74,7 +88,7 @@ def main():
         question_answer_chain = create_stuff_documents_chain(llm, qa_prompt)
         rag_chain = create_retrieval_chain(history_aware_retriever, question_answer_chain)
         
-        # 3. Wrap with Message History Management
+        # 3. Wrap with Message History Management (backed by SQLite)
         conversational_rag_chain = RunnableWithMessageHistory(
             rag_chain,
             get_session_history,
@@ -83,9 +97,11 @@ def main():
             output_messages_key="answer",
         )
         
-        print("\n🚀 LOCAL RAG SYSTEM WITH CHAT MEMORY READY (Shared Collection)")
+        print("\n🚀 LOCAL HYBRID RAG + VISION SYSTEM READY")
         print(f"📚 Document folder: {cu.DOCS_FOLDER}")
         print(f"💾 Index file: {cu.INDEX_FILE}")
+        print(f"🗄️ Chat DB: chat_history.db")
+        print(f"👁️ Model: llava (Multimodal & Text RAG Active)")
         print("Type 'exit' or 'quit' to stop\n")
         
         session_id = "default_user_session"
@@ -101,12 +117,30 @@ def main():
                     continue
                 
                 print("💭 Thinking...")
-                response = conversational_rag_chain.invoke(
-                    {"input": question}, 
-                    config
-                )
                 
-                print(f"🤖 Answer: {response['answer']}\n")
+                # Check if an image file matches the request
+                image_path = find_image_in_documents(question)
+                
+                if image_path:
+                    print(f"🖼️ Found matching image: {image_path}")
+                    
+                    # Use native ollama client for stable vision processing with llava
+                    response = ollama.chat(
+                        model='llava',
+                        messages=[{
+                            'role': 'user',
+                            'content': question,
+                            'images': [image_path]
+                        }]
+                    )
+                    print(f"🤖 Answer: {response['message']['content']}\n")
+                else:
+                    # Standard text RAG flow via conversational chain
+                    response = conversational_rag_chain.invoke(
+                        {"input": question}, 
+                        config
+                    )
+                    print(f"🤖 Answer: {response['answer']}\n")
                 
             except KeyboardInterrupt:
                 print("\n👋 Goodbye!")

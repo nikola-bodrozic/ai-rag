@@ -12,3 +12,4 @@ indexed_files_groq.json
 .pytest_cache/
 .coverage
 htmlcov/
+chat_history.db
