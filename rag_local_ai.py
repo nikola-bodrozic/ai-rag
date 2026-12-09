@@ -117,13 +117,7 @@ def answer_offline(question: str, qdrant_client, embedder, llm: Llama) -> None:
         f"query: {question}", normalize_embeddings=True
     ).tolist()
 
-    response = qdrant_client.query_points(
-        collection_name=rag_core.COLLECTION,
-        query=qvec,
-        limit=rag_core.TOP_K,
-        with_payload=True,
-    )
-    hits = response.points
+    hits = rag_core.retrieve_deduped(qdrant_client, qvec)
     if not hits:
         print("⚠️  No chunks retrieved. Is any PDF in DATA_DIR?")
         return

@@ -34,7 +34,7 @@ HF_TOKEN = os.getenv("HF_TOKEN")
 GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 TOP_K = int(os.getenv("TOP_K", "5"))
-
+RETRIEVAL_OVERFETCH = 5 
 CHUNK_SIZE = 1000
 CHUNK_OVERLAP = 200
 BATCH_SIZE = 32
@@ -270,6 +270,24 @@ def run_ingest(
 
 
 # --- Query -----------------------------------------------------------------
+def retrieve_deduped(
+    client: QdrantClient, qvec: list[float], top_k: int = TOP_K
+) -> list:
+    """Retrieve candidates, keep the best-scoring chunk per (source, page), truncate to top_k."""
+    response = client.query_points(
+        collection_name=COLLECTION,
+        query=qvec,
+        limit=top_k * RETRIEVAL_OVERFETCH,
+        with_payload=True,
+    )
+    best_per_page: dict[tuple[str, int], object] = {}
+    for h in response.points:
+        p = h.payload or {}
+        key = (p.get("source", "?"), p.get("page", "?"))
+        if key not in best_per_page or h.score > best_per_page[key].score:
+            best_per_page[key] = h
+    return sorted(best_per_page.values(), key=lambda x: x.score, reverse=True)[:top_k]
+
 def build_context(hits) -> tuple[str, list[dict]]:
     blocks, sources = [], []
     for h in hits:
@@ -287,25 +305,11 @@ def answer(
     gemini: genai.Client,
 ) -> None:
     qvec = model.encode(f"query: {question}", normalize_embeddings=True).tolist()
-    response = client.query_points(
-        collection_name=COLLECTION,
-        query=qvec,
-        limit=TOP_K*5,
-        with_payload=True,
-    )
-    raw_hits = response.points
-    seen_pages = {}
-    for h in raw_hits:
-        p = h.payload or {}
-        key = (p.get("source", "?"), p.get("page", "?"))
-        if key not in seen_pages or h.score > seen_pages[key].score:
-            seen_pages[key] = h
-
-    # Restore order by score and truncate to TOP_K
-    hits = sorted(seen_pages.values(), key=lambda x: x.score, reverse=True)[:TOP_K]
+    hits = retrieve_deduped(client, qvec)
     if not hits:
         print("⚠️  No chunks retrieved. Is any PDF in DATA_DIR?")
         return
+
     context, sources = build_context(hits)
     prompt = (
         f"Context:\n{context}\n\n"
