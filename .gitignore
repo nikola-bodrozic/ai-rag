@@ -1,29 +1,17 @@
 ScanFiles.ps1
 RepositoryContents.txt
-qdrant_storage/
-data/
-.model_cache/
-
-# Environment & secrets
-.env
-
-# Python bytecode, virtual environments & packaging
-__pycache__/
-*.py[cod]
-*$py.class
-*.egg-info/
-.eggs/
-dist/
-build/
-.venv/
-venv/
-ENV/
-
-# Testing & linting caches
+documents/
+indexed_files.json
+indexed_files_groq.json
+*.pyc
+*.pyo
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
-
+.env
+.model_cache/
+data/
+qdrant_storage/
 # OS & editor files
 .DS_Store
 Thumbs.db
