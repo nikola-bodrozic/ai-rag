@@ -176,10 +176,23 @@ def delete_chunks_for_source(client: QdrantClient, source: str) -> None:
     )
 
 
-def run_ingest(client: QdrantClient, model: SentenceTransformer) -> int:
-    pdfs = sorted(DATA_DIR.glob("**/*.pdf"))
+def find_pdfs() -> list[Path]:
+    return sorted(DATA_DIR.glob("**/*.pdf"))
+
+
+def print_no_pdfs() -> None:
+    print(f"❌ No PDFs found in {DATA_DIR}. Add some and retry.")
+
+
+def run_ingest(
+    client: QdrantClient,
+    model: SentenceTransformer,
+    pdfs: list[Path] | None = None,
+) -> int:
+    if pdfs is None:
+        pdfs = find_pdfs()
     if not pdfs:
-        print(f"❌ No PDFs found in {DATA_DIR}. Add some and retry.")
+        print_no_pdfs()
         return 1
     print(f"📄 Found {len(pdfs)} PDF(s) in {DATA_DIR}")
 
@@ -324,12 +337,17 @@ def run_repl(
 
 # --- Main ------------------------------------------------------------------
 def main() -> int:
+    pdfs = find_pdfs()
+    if not pdfs:
+        print_no_pdfs()
+        return 1
+
     print("🔌 Connecting to Qdrant & loading model...")
     client = get_qdrant()
     model = load_embedder()
     gemini = get_gemini()
 
-    rc = run_ingest(client, model)
+    rc = run_ingest(client, model, pdfs)
     if rc != 0:
         return rc
 

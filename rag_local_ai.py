@@ -170,12 +170,17 @@ def run_repl_offline(qdrant_client, embedder, llm: Llama) -> None:
 
 # --- Main ------------------------------------------------------------------
 def main() -> int:
+    pdfs = rag_core.find_pdfs()
+    if not pdfs:
+        rag_core.print_no_pdfs()
+        return 1
+
     print("🔌 Air-gapped mode: connecting to local Qdrant & loading models...")
     client = rag_core.get_qdrant()
     embedder = rag_core.load_embedder()
     llm = load_gemma()  # downloads once if missing, then offline
 
-    rc = rag_core.run_ingest(client, embedder)
+    rc = rag_core.run_ingest(client, embedder, pdfs)
     if rc != 0:
         return rc
 
