@@ -176,10 +176,23 @@ def delete_chunks_for_source(client: QdrantClient, source: str) -> None:
     )
 
 
-def run_ingest(client: QdrantClient, model: SentenceTransformer) -> int:
-    pdfs = sorted(DATA_DIR.glob("**/*.pdf"))
+def find_pdfs() -> list[Path]:
+    return sorted(DATA_DIR.glob("**/*.pdf"))
+
+
+def print_no_pdfs() -> None:
+    print(f"❌ No PDFs found in {DATA_DIR}. Add some and retry.")
+
+
+def run_ingest(
+    client: QdrantClient,
+    model: SentenceTransformer,
+    pdfs: list[Path] | None = None,
+) -> int:
+    if pdfs is None:
+        pdfs = find_pdfs()
     if not pdfs:
-        print(f"❌ No PDFs found in {DATA_DIR}. Add some and retry.")
+        print_no_pdfs()
         return 1
     print(f"📄 Found {len(pdfs)} PDF(s) in {DATA_DIR}")
 
@@ -277,14 +290,22 @@ def answer(
     response = client.query_points(
         collection_name=COLLECTION,
         query=qvec,
-        limit=TOP_K,
+        limit=TOP_K*5,
         with_payload=True,
     )
-    hits = response.points
+    raw_hits = response.points
+    seen_pages = {}
+    for h in raw_hits:
+        p = h.payload or {}
+        key = (p.get("source", "?"), p.get("page", "?"))
+        if key not in seen_pages or h.score > seen_pages[key].score:
+            seen_pages[key] = h
+
+    # Restore order by score and truncate to TOP_K
+    hits = sorted(seen_pages.values(), key=lambda x: x.score, reverse=True)[:TOP_K]
     if not hits:
         print("⚠️  No chunks retrieved. Is any PDF in DATA_DIR?")
         return
-
     context, sources = build_context(hits)
     prompt = (
         f"Context:\n{context}\n\n"
@@ -324,12 +345,17 @@ def run_repl(
 
 # --- Main ------------------------------------------------------------------
 def main() -> int:
+    pdfs = find_pdfs()
+    if not pdfs:
+        print_no_pdfs()
+        return 1
+
     print("🔌 Connecting to Qdrant & loading model...")
     client = get_qdrant()
     model = load_embedder()
     gemini = get_gemini()
 
-    rc = run_ingest(client, model)
+    rc = run_ingest(client, model, pdfs)
     if rc != 0:
         return rc
 

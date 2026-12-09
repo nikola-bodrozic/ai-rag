@@ -38,5 +38,5 @@ python rag_local_ai.py
 ```
 This runs local RAG with a downloaded AI model. No data is sent over the internet.
 
-Both will load the embedding model, process PDFs, create/update/delete collections in the Qdrant vector database, and start a shell so the AI can answer questions based on the processed PDFs.
+Both process PDFs, create/update/delete collections in the Qdrant vector database, and start a shell so the AI can answer questions based on the processed PDFs. If `data/` contains no PDFs, the scripts exit without connecting to Qdrant or loading models.
 

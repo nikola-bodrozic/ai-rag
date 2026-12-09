@@ -36,7 +36,6 @@ services:
       QDRANT_GRPC_PORT: "6334"
       QDRANT_COLLECTION: ${QDRANT_COLLECTION:-pdf_chunks}
       DATA_DIR: /app/data
-      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-intfloat/multilingual-e5-small}
       HF_HOME: /app/.model_cache
       SENTENCE_TRANSFORMERS_HOME: /app/.model_cache
       HF_HUB_DISABLE_TELEMETRY: "1"
