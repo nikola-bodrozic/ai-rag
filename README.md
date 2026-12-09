@@ -1,33 +1,42 @@
-# Python RAG
+# RAG for PDF docs using Gemini
 
-Training and inference form files in `documents/` folder.
+A RAG (Retrieval-Augmented Generation) pipeline. 
 
-## Resources 
+## Prerequisites
+- Docker and Docker Compose
+- Google Gemini API Key
+- Hugging Face key
 
-App requires Python 3.12
+## Install and run
 
-put GROQ_API_KEY in `.env`
+Put PDF files in the `data/` folder.
 
-add txt, PDF files in `documents/` folder.
+Create `.env` from `.env.sample` and put your keys:
 
-```sh
-ollama list
-NAME                       ID              SIZE      MODIFIED    
-nomic-embed-text:latest    0a109f422b47    274 MB    3 days ago     
-gemma2:2b                  8ccf136fdd52    1.6 GB    13 days ago  
+```
+GOOGLE_API_KEY=
+HF_TOKEN=
 ```
 
-bring up Qdrant vector base
+Bring up the Docker stack:
 
 ```sh
-docker compose up
+docker compose up -d --build
 ```
-## Install and run pythom app 
 
-create environment `python -m venv .venv`
+In the `pdf-bot` container:
 
-activate it `.venv\Scripts\activate`
+```sh
+python rag.py
+```
+This sends a question and relevant chunks from Qdrant to the Google Gemini model in the cloud and receives an answer.
 
-install deps. `pip install -r requirements.txt`
+Alternatively:
 
-run `python .\rag_pipeline_local.py` and `python .\rag_pipeline_groq.py`
+```sh
+python rag_local_ai.py
+```
+This runs local RAG with a downloaded AI model. No data is sent over the internet.
+
+Both will load the embedding model, process PDFs, create/update/delete collections in the Qdrant vector database, and start a shell so the AI can answer questions based on the processed PDFs.
+

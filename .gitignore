@@ -1,15 +1,32 @@
-.venv
-.env
-pip_temp/
-__pycache__/
 ScanFiles.ps1
 RepositoryContents.txt
-documents/
-indexed_files.json
-indexed_files_groq.json
-*.pyc
-*.pyo
+qdrant_storage/
+data/
+.model_cache/
+
+# Environment & secrets
+.env
+
+# Python bytecode, virtual environments & packaging
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+dist/
+build/
+.venv/
+venv/
+ENV/
+
+# Testing & linting caches
 .pytest_cache/
-.coverage
-htmlcov/
-chat_history.db
+.ruff_cache/
+.mypy_cache/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp

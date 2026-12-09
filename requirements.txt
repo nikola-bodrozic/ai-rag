@@ -1,13 +1,6 @@
-﻿langchain>=0.3.0
-langchain-core>=0.3.0
-langchain-community>=0.3.0
-langchain-ollama>=0.2.0
-langchain-text-splitters>=0.3.0
-langchain-qdrant>=0.2.0
-langchain-groq>=0.2.0
-langgraph>=0.2.0
-qdrant-client>=1.10.0
 python-dotenv
 pypdf
-beautifulsoup4
-lxml
+sentence-transformers
+qdrant-client>=1.16.0,<2.0.0
+google-genai
+llama-cpp-python
