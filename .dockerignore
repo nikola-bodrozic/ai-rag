@@ -1,0 +1,32 @@
+# Version control & local docs
+.git/
+.github/
+.gitignore
+README.md
+
+# Secrets & environment files
+.env
+.env.*
+!.env.example
+
+# Large local directories & caches
+data/
+.model_cache/
+qdrant_storage/
+
+# Python artifacts & local virtualenvs
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
