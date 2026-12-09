@@ -34,7 +34,7 @@ HF_TOKEN = os.getenv("HF_TOKEN")
 GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 TOP_K = int(os.getenv("TOP_K", "5"))
-RETRIEVAL_OVERFETCH = 5 
+RETRIEVAL_OVERFETCH = 5
 CHUNK_SIZE = 1000
 CHUNK_OVERLAP = 200
 BATCH_SIZE = 32
@@ -272,7 +272,7 @@ def run_ingest(
 # --- Query -----------------------------------------------------------------
 def retrieve_deduped(
     client: QdrantClient, qvec: list[float], top_k: int = TOP_K
-) -> list:
+) -> list[qmodels.ScoredPoint]:
     """Retrieve candidates, keep the best-scoring chunk per (source, page), truncate to top_k."""
     response = client.query_points(
         collection_name=COLLECTION,
@@ -280,7 +280,7 @@ def retrieve_deduped(
         limit=top_k * RETRIEVAL_OVERFETCH,
         with_payload=True,
     )
-    best_per_page: dict[tuple[str, int], object] = {}
+    best_per_page: dict[tuple[str, int], qmodels.ScoredPoint] = {}
     for h in response.points:
         p = h.payload or {}
         key = (p.get("source", "?"), p.get("page", "?"))
